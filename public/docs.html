@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>API · Davvv Pay</title><link rel="stylesheet" href="/style.css"></head><body><div class="doc"><p><a href="/">← Dashboard</a></p>
+<h1>Davvv Pay API (sandbox)</h1>
+<p>No real payments are processed. Base URL: your Vercel deployment.</p>
+<h2>Authentication</h2>
+<div class="scroll"><table><tr><td>Caller</td><td>How</td></tr><tr><td>API client</td><td><code>Authorization: Bearer $DAVVV_API_KEY</code></td></tr><tr><td>Admin script</td><td><code>Authorization: Bearer $ADMIN_TOKEN</code></td></tr><tr><td>Dashboard</td><td>Supabase Auth, HttpOnly session cookie, <code>X-CSRF-Token</code> on writes</td></tr></table></div>
+<p>Headers: <code>Content-Type: application/json</code> on POST; optional <code>Idempotency-Key</code> (8-100 characters, kept 24 hours) on invoice creation. Every authenticated-API response carries <code>X-Request-Id</code>.</p>
+<pre>export BASE=https://your-app.vercel.app
+export DAVVV_API_KEY=...   ADMIN_TOKEN=...</pre>
+<h2>GET /api/health</h2>
+<p>Public.</p>
+<pre>curl $BASE/api/health
+{"status":"ok","environment":"sandbox","database":"connected","version":"1.0.0"}</pre>
+<h2>POST /api/invoices</h2>
+<p>API key or admin. <code>amount</code> is an integer in IDR (1 to 1000000000). <code>expires_in_minutes</code> is optional (default 1440, max 10080).</p>
+<pre>curl -X POST $BASE/api/invoices \
+  -H "Authorization: Bearer $DAVVV_API_KEY" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-1001-try1" \
+  -d '{"amount":50000,"description":"Sample order","external_reference":"ORDER-1001","customer_name":"Sample Buyer","customer_email":"buyer@example.com"}'
+
+201 {"data":{"id":"&lt;uuid&gt;","invoice_number":"DVP-20261214-XXXXXXXXXX","status":"PENDING","amount":50000,"currency":"IDR","expires_at":"..."}}</pre>
+<p>A retry with the same key and payload returns 200, the original response and <code>Idempotent-Replayed: true</code>.</p>
+<h2>GET /api/invoices</h2>
+<p>Admin only. Query: <code>page</code>, <code>page_size</code> (max 100), <code>status</code>, <code>from</code>, <code>to</code>, <code>search</code>.</p>
+<pre>curl "$BASE/api/invoices?status=PENDING" -H "Authorization: Bearer $ADMIN_TOKEN"
+{"data":[...],"page":1,"page_size":20,"total":1}</pre>
+<h2>GET /api/invoices/:id</h2>
+<p>API key or admin.</p>
+<pre>curl $BASE/api/invoices/&lt;uuid&gt; -H "Authorization: Bearer $DAVVV_API_KEY"
+{"data":{"id":"&lt;uuid&gt;","status":"PENDING"}}</pre>
+<h2>GET /api/transactions</h2>
+<p>API key or admin. Query: <code>page</code>, <code>page_size</code>, <code>status</code>, <code>from</code>, <code>to</code>, <code>search</code>.</p>
+<pre>curl "$BASE/api/transactions?page=1&amp;from=2026-12-01&amp;to=2026-12-31" -H "Authorization: Bearer $DAVVV_API_KEY"
+{"data":[...],"page":1,"page_size":20,"total":0}</pre>
+<h2>GET /api/admin/overview</h2>
+<p>Admin only.</p>
+<pre>curl $BASE/api/admin/overview -H "Authorization: Bearer $ADMIN_TOKEN"
+{"total_transactions":0,"total_invoices":0,"pending_invoices":0,"simulated_payments":0,"recent_activity":[],"environment":"sandbox"}</pre>
+<h2>POST /api/admin/simulate-paid</h2>
+<p>Admin only, sandbox only. Moves a PENDING, unexpired invoice to <code>PAID_SIMULATED</code>, records a transaction and an activity log. Triggers no fulfilment.</p>
+<pre>curl -X POST $BASE/api/admin/simulate-paid -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" -d '{"invoice_id":"&lt;uuid&gt;"}'
+{"simulated":true,"data":{"invoice":{...},"transaction":{...}}}</pre>
+<h2>/api/admin/session</h2>
+<p>Used by the dashboard. POST signs in, GET checks the session, DELETE signs out.</p>
+<pre>curl -i -c jar -X POST $BASE/api/admin/session -H "Content-Type: application/json" -d '{"email":"you@example.com","password":"..."}'
+curl -b jar $BASE/api/admin/session
+curl -b jar -X DELETE $BASE/api/admin/session -H "Origin: $BASE" -H "X-CSRF-Token: &lt;value of dp_csrf cookie&gt;"</pre>
+<h2>Invoice statuses</h2>
+<div class="scroll"><table><tr><td>Status</td><td>Meaning</td></tr><tr><td>PENDING</td><td>Waiting; the only status that can change</td></tr><tr><td>EXPIRED</td><td>Past expires_at (checked server-side on read and on simulation)</td></tr><tr><td>FAILED</td><td>Reserved for a future provider</td></tr><tr><td>PAID</td><td>Reserved: only after verified official provider confirmation</td></tr><tr><td>PAID_SIMULATED</td><td>Sandbox simulation, not money</td></tr></table></div>
+<h2>Errors</h2>
+<p>Shape: <code>{"error":{"code":"...","message":"...","request_id":"..."}}</code></p>
+<div class="scroll"><table><tr><td>HTTP</td><td>Codes</td></tr><tr><td>400</td><td>VALIDATION_ERROR</td></tr><tr><td>401</td><td>UNAUTHORIZED</td></tr><tr><td>403</td><td>CSRF_FAILED, ORIGIN_NOT_ALLOWED</td></tr><tr><td>404</td><td>NOT_FOUND</td></tr><tr><td>405</td><td>METHOD_NOT_ALLOWED</td></tr><tr><td>409</td><td>DUPLICATE_REFERENCE, IDEMPOTENCY_KEY_REUSED, INVALID_STATE, INVOICE_EXPIRED</td></tr><tr><td>413</td><td>PAYLOAD_TOO_LARGE</td></tr><tr><td>415</td><td>UNSUPPORTED_MEDIA_TYPE</td></tr><tr><td>429</td><td>RATE_LIMITED</td></tr><tr><td>503</td><td>ENVIRONMENT_INVALID, DATABASE_UNAVAILABLE</td></tr></table></div>
+<h2>Rate limits</h2>
+<p>Per IP and endpoint, per minute, stored in Postgres: login 5; create invoice and simulate 30; reads 120. Health is not limited.</p>
+<h2>Configuration</h2>
+<p>See <code>.env.example</code> and the README.</p>
+</div></body></html>
