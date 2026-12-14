@@ -11,7 +11,7 @@ Invoice and payment-simulation platform by David Raihan. Vercel Functions + Supa
 
 ## Publishing the code
 Unzip, or use the bundle to keep the commit history:
-`git clone https://github.com/davvv22/the-cure && cd the-cure && git fetch ../davvv-pay.bundle davvv-pay-development backup/the-cure-before-davvv-pay:backup/the-cure-before-davvv-pay && git push origin backup/the-cure-before-davvv-pay FETCH_HEAD:refs/heads/davvv-pay-development`
+`git clone https://github.com/davvv22/the-cure && cd the-cure && git fetch ../davvv-pay.bundle davvv-pay-development:davvv-pay-development backup/the-cure-before-davvv-pay:backup/the-cure-before-davvv-pay && git push origin backup/the-cure-before-davvv-pay davvv-pay-development`
 Test the Preview deployment before merging into `main`.
 
 ## Local checks
