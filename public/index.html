@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Davvv Pay</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="banner">SANDBOX — no real money moves. Payments here are simulated.</div>
+<main id="login" class="card" hidden>
+  <h1>Davvv Pay</h1>
+  <p class="muted">Admin sign in</p>
+  <form id="login-form">
+    <label>Email<input name="email" type="email" required autocomplete="username"></label>
+    <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+    <button>Sign in</button>
+  </form>
+  <p><a href="/docs.html">API documentation</a></p>
+</main>
+<div id="shell" hidden>
+  <nav aria-label="Main">
+    <strong>Davvv Pay</strong>
+    <a href="#overview">Overview</a>
+    <a href="#transactions">Transactions</a>
+    <a href="#invoices">Invoices</a>
+    <a href="/docs.html">API Documentation</a>
+    <a href="#api">API Settings</a>
+    <a href="#admin">Admin Settings</a>
+  </nav>
+  <main id="view"></main>
+</div>
+<div id="toast" role="alert" hidden></div>
+<dialog id="dialog"></dialog>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
